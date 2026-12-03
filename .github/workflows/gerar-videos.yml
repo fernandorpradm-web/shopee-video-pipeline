@@ -105,13 +105,28 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CANAL_ID: ${{ secrets.TELEGRAM_CANAL_ID || '@achadinhosmamamiseller' }}
 
+      - name: 2c. Publicar vídeos (Release) para as redes
+        if: ${{ inputs.testar != true && inputs.stats != true && inputs.seco != true }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          arquivos=(saida/*.mp4)
+          if [ ${#arquivos[@]} -eq 0 ]; then echo "Sem vídeos."; exit 0; fi
+          TAG="videos-$(date -u '+%Y%m%d-%H%M')"
+          gh release create "$TAG" "${arquivos[@]}" --title "Vídeos $(date -u '+%d/%m/%Y')" --notes "Vídeos gerados pelo pipeline para agendamento nas redes."
+          python src/manifesto.py --tag "$TAG"
+          # mantém só as 14 releases de vídeo mais recentes
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^videos-' | tail -n +15 | while read t; do gh release delete "$t" --yes --cleanup-tag; done
+
       - name: 3. Commitar produtos e histórico
         if: ${{ success() && inputs.testar != true && inputs.stats != true && inputs.seco != true }}
         run: |
           git config user.name "Afiliado Bot"
           git config user.email "bot@users.noreply.github.com"
           git add produtos.json historico.json
-          git add produtos_ml.json historico_ml.json 2>/dev/null || true
+          for f in produtos_ml.json historico_ml.json videos.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --staged --quiet; then
             echo "Sem alteracoes para commitar."
           else
