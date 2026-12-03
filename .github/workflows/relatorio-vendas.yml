@@ -1,0 +1,30 @@
+name: Relatório de Vendas
+
+on:
+  schedule:
+    - cron: '30 11 * * *'   # 08h30 de Brasília
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: 'Período em dias'
+        required: false
+        default: '7'
+
+jobs:
+  vendas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Relatório por origem (canal, vídeo, Pinterest)
+        run: python src/vendas.py --dias ${{ inputs.dias || '7' }}
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
