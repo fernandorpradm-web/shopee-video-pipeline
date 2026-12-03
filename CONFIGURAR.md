@@ -4,7 +4,7 @@
 1. Telegram → Novo canal → nome "Achadinhos Casa e Cozinha" → **Público** → escolha um @link.
 2. Canal → Administradores → Adicionar → adicione o **mesmo bot** do pipeline (permissão de postar).
 3. GitHub → Settings → Secrets and variables → Actions → New secret:
-   `TELEGRAM_CANAL_ID` = `@seu_canal`
+   `TELEGRAM_CANAL_ID` = `@seu_canal` (opcional: o workflow já usa `@achadinhosmamamiseller` por padrão)
 
 ## 2. Mercado Livre (minerador oficial)
 1. https://developers.mercadolivre.com.br → Minhas aplicações → Criar aplicação
