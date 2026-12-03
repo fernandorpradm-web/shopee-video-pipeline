@@ -103,7 +103,7 @@ jobs:
         run: python src/canal.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CANAL_ID: ${{ secrets.TELEGRAM_CANAL_ID }}
+          TELEGRAM_CANAL_ID: ${{ secrets.TELEGRAM_CANAL_ID || '@achadinhosmamamiseller' }}
 
       - name: 3. Commitar produtos e histórico
         if: ${{ success() && inputs.testar != true && inputs.stats != true && inputs.seco != true }}
