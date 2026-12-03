@@ -2,7 +2,7 @@
 """
 Minerador Shopee Affiliate (GraphQL) — multi-nicho.
 
-Nichos ativos por padrao: casa + beleza (60 keywords).
+Nicho ativo por padrao: casa (Casa e Cozinha, achadinhos de impulso).
 Pet disponivel via --nicho pet ou --nicho todos (90 keywords).
 
 Uso:
@@ -34,15 +34,20 @@ SECRET = os.environ.get("SHOPEE_APP_SECRET", "").strip()
 # ---------------------------------------------------------------------------
 NICHOS = {
     "casa": [
-        "organizador cozinha", "kit facas cozinha", "panela de pressão elétrica",
-        "air fryer", "liquidificador", "batedeira", "jogo de panelas",
-        "potes herméticos", "escorredor de louça", "torneira cozinha",
-        "aspirador portátil", "robô aspirador", "passadeira a vapor",
-        "impermeabilizante spray", "percarbonato", "ferro de passar roupa",
-        "mop giratório", "varal de chão", "organizador geladeira",
-        "cabideiro", "sapateira", "prateleira organizadora",
-        "cesto organizador", "jogo de lençol", "colchão", "travesseiro",
-        "cortina blackout", "tapete sala", "rack para tv", "kit ferramentas",
+        "organizador de pia", "escorredor de louça", "porta detergente",
+        "organizador de geladeira", "potes herméticos", "porta temperos",
+        "dispenser de sabão", "tapete de pia", "suporte esponja pia",
+        "organizador de gaveta", "fatiador de legumes", "ralador multiuso",
+        "mini processador", "mixer de mão", "abridor de potes",
+        "forma de silicone air fryer", "papel manteiga air fryer",
+        "tábua de corte", "kit utensílios silicone", "garrafa térmica",
+        "pote marmita", "porta pão", "porta frios", "cesto organizador",
+        "organizador de armário", "gancho adesivo", "prateleira adesiva",
+        "mop giratório", "rodo mágico", "escova limpeza elétrica",
+        "lixeira cozinha", "varal de chão", "cabide veludo",
+        "sapateira", "caixa organizadora", "luminária led sensor",
+        "fita led", "tomada inteligente", "aspirador portátil",
+        "vedador de embalagens",
     ],
     "beleza": [
         "creme anti-idade facial", "sérum vitamina c", "protetor solar facial",
@@ -71,29 +76,31 @@ NICHOS = {
     ],
 }
 
-NICHOS_ATIVOS = ["casa", "beleza"]
+NICHOS_ATIVOS = ["casa"]
 
 # ---------------------------------------------------------------------------
 # CORTES
 # ---------------------------------------------------------------------------
-MIN_COMISSAO = 6.0
-MIN_VENDAS = 100
-MIN_RATING = 4.4
+# Achadinho de impulso: quem compra por video curto gasta R$ 15-80.
+MIN_COMISSAO = 1.0
+MIN_VENDAS = 300
+MIN_RATING = 4.6
 
-MIN_TICKET = 25.0
-MAX_TICKET = 200.0
+MIN_TICKET = 15.0
+MAX_TICKET = 80.0
 
 PAGINAS_POR_KEYWORD = 3
 LIMITE_POR_PAGINA = 50
 PAUSA_ENTRE_KEYWORDS = 0.4
 
 QTD_DEFAULT = 3
-DIAS_HISTORICO_MAX = 30
+# Bons produtos voltam a cada ~10 dias (vencedor se repete).
+DIAS_HISTORICO_MAX = 10
 MARGEM_CICLO = 0.8
 
 HIST = "historico.json"
 SAIDA = "produtos.json"
-SUBIDS = ["telegram", "video"]
+SUBIDS = ["canal", "casa", "d" + date.today().strftime("%m%d")]
 
 ERROS = {
     10000: "Erro interno da Shopee ou campo inexistente na query.",
@@ -301,16 +308,16 @@ def nome_curto(titulo, limite=42):
 # GANCHOS POR NICHO
 # ---------------------------------------------------------------------------
 GANCHOS_CASA = [
-    "Todo mundo tem esse problema em casa — e isso resolve em segundos.",
-    "Olha o antes e depois. Não precisa fazer força.",
-    "Isso você compra uma vez e usa todo dia.",
-    "Eu testei e não esperava esse resultado.",
-    "Se você já perdeu tempo tentando do jeito difícil, olha isso.",
-    "Não precisa ser prático pra usar. Olha como funciona.",
-    "Repara como resolve em um movimento só.",
-    "Isso caberia na sua casa hoje mesmo.",
-    "Quem tem esse problema vai entender na hora.",
-    "Simples, barato e resolve o que ninguém resolve.",
+    "Pia sempre bagunçada? Olha esse achadinho.",
+    "Achadinho de cozinha que custa menos que um lanche.",
+    "Pra quem vive sem espaço no armário.",
+    "Esse aqui some com aquela bagunça da cozinha.",
+    "Achadinho barato pra deixar a casa mais organizada.",
+    "Quem cozinha todo dia vai querer esse.",
+    "Presente útil e barato pra quem tem casa.",
+    "Coisa simples que facilita a rotina da casa.",
+    "Nota alta e muita gente comprando esse achadinho.",
+    "Achadinho bem avaliado pra organizar a cozinha.",
 ]
 
 GANCHOS_BELEZA = [
@@ -335,12 +342,10 @@ GANCHOS_PET = [
 ]
 
 CTAS = [
-    "Toque no card e veja o preço.",
-    "Toca no card antes que acabe o estoque.",
-    "Confere o preço no card.",
-    "O link está no card.",
-    "Toca no card e aproveita.",
-    "Preço no card, enquanto durar.",
+    "O link está no nosso canal de achadinhos.",
+    "Comenta CASA que eu te mando o link.",
+    "Link no canal, corre que a oferta muda.",
+    "Comenta CASA e recebe o link no direct.",
 ]
 
 
@@ -362,22 +367,40 @@ def roteiro(p, janela):
     gancho = ganchos[key % len(ganchos)]
     cta = CTAS[(key // 3) % len(CTAS)]
     item = nome_curto(p.get("productName", ""))
-    preco = falar_preco(p.get("priceMin"))
-    p_txt = " por %s" % preco if preco else ""
-    texto = "%s %s%s. %s" % (gancho, item, p_txt, cta)
+    texto = "%s %s. %s" % (gancho, item, cta)
     return texto, key % len(ganchos)
 
 
 # ---------------------------------------------------------------------------
 # SCORE
 # ---------------------------------------------------------------------------
+def _taxa(p):
+    """commissionRate vem como '0.08' ou '8'. Devolve fracao (0.08)."""
+    try:
+        t = float(p.get("commissionRate") or 0)
+    except (TypeError, ValueError):
+        t = 0.0
+    if t > 1:
+        t = t / 100.0
+    if t <= 0:
+        try:
+            t = float(p.get("commission") or 0) / max(float(p.get("priceMin") or 0), 0.01)
+        except (TypeError, ValueError):
+            t = 0.0
+    return t
+
+
 def score(p):
-    """Comissao pesa 1.5x, vendas pesam forte. Teto de ticket aplicado."""
+    """Achadinho de impulso: taxa de comissao, prova social, desconto e nota.
+
+    Nao privilegia ticket alto: o comprador de video curto compra barato.
+    """
     try:
         c = float(p.get("commission") or 0)
         v = int(p.get("sales") or 0)
         r = float(p.get("ratingStar") or 0)
         preco = float(p.get("priceMin") or 0)
+        desc = float(p.get("priceDiscountRate") or 0)
     except (TypeError, ValueError):
         return 0.0
 
@@ -388,7 +411,12 @@ def score(p):
     if MAX_TICKET > 0 and preco > MAX_TICKET:
         return 0.0
 
-    return round(c * 1.5 + min(v, 20000) / 200.0 + (r - 4.5) * 10, 2)
+    import math
+    taxa = _taxa(p)
+    return round(taxa * 200          # 10% de comissao = 20 pontos
+                 + math.log10(max(v, 1)) * 6   # 1k vendas = 18, 10k = 24
+                 + min(desc, 60) * 0.15        # 40% off = 6
+                 + (r - 4.6) * 20, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -749,12 +777,16 @@ def main():
             "texto": texto,
             "link": link_final,
             "url": link_final,
-            "hashtags": "#casa #beleza #shopee #oferta",
+            "hashtags": "#achadinhos #casaecozinha #organizacao #shopee",
             "nicho": p.get("_nicho", "?"),
             "gancho_id": gancho_id,
             "preco": p.get("priceMin"),
             "price": p.get("priceMin"),
             "comissao_reais": p.get("commission"),
+            "desconto": p.get("priceDiscountRate"),
+            "vendas": p.get("sales"),
+            "nota": p.get("ratingStar"),
+            "loja": "shopee",
             "score": p.get("_score"),
             "imagem": p.get("imageUrl"),
             "image": p.get("imageUrl"),
