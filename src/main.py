@@ -86,7 +86,7 @@ def montar_legenda(produto):
     base = str(base).strip()
     if len(base) > TAMANHO_MAX_LEGENDA:
         base = base[:TAMANHO_MAX_LEGENDA].rsplit(" ", 1)[0]
-    link = str(campo(produto, "link_afiliado", "link", "url")).strip()
+    link = str(campo(produto, "link_video", "link_afiliado", "link", "url")).strip()
     linhas = [base, link]
     if INCLUIR_HASHTAGS:
         tags = str(campo(produto, "hashtags")).strip()

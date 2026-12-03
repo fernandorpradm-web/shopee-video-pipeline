@@ -100,7 +100,11 @@ MARGEM_CICLO = 0.8
 
 HIST = "historico.json"
 SAIDA = "produtos.json"
-SUBIDS = ["canal", "casa", "d" + date.today().strftime("%m%d")]
+# subIds: [canal de origem, nicho, dia]. Aparecem no relatorio de vendas
+# como utm_content (ex.: "pinterest-casa-d1204").
+SUBID_DIA = "d" + date.today().strftime("%m%d")
+SUBIDS = ["canal", "casa", SUBID_DIA]
+CANAIS_LINK = ["canal", "video", "pinterest"]
 
 ERROS = {
     10000: "Erro interno da Shopee ou campo inexistente na query.",
@@ -202,9 +206,10 @@ def buscar(keyword, page=1, limit=LIMITE_POR_PAGINA):
     raise ultimo or RuntimeError("Todas as variantes de query falharam")
 
 
-def shortlink(origin):
+def shortlink(origin, canal="canal"):
+    subids = [canal, "casa", SUBID_DIA]
     q = ('mutation { generateShortLink(input: {originUrl: "%s", subIds: %s}) '
-         '{ shortLink } }' % (esc(origin), json.dumps(SUBIDS)))
+         '{ shortLink } }' % (esc(origin), json.dumps(subids)))
     bloco = gql(q).get("generateShortLink") or {}
     return bloco.get("shortLink") or ""
 
@@ -776,12 +781,14 @@ def main():
     produtos = []
     for p in escolhidos:
         origem = p.get("productLink") or p.get("offerLink")
-        link = ""
-        try:
-            link = shortlink(origem)
-        except RuntimeError as e:
-            print("  shortlink falhou (%s); usando offerLink" % e)
-        link_final = link or p.get("offerLink") or origem or ""
+        links = {}
+        for canal in CANAIS_LINK:
+            try:
+                links[canal] = shortlink(origem, canal)
+            except RuntimeError as e:
+                print("  shortlink %s falhou (%s)" % (canal, e))
+        fallback = p.get("offerLink") or origem or ""
+        link_final = links.get("canal") or fallback
         titulo = p.get("productName", "")
         texto, gancho_id = roteiro(p, janela)
 
@@ -795,6 +802,10 @@ def main():
             "texto": texto,
             "link": link_final,
             "url": link_final,
+            "link_video": links.get("video") or link_final,
+            "link_pinterest": links.get("pinterest") or link_final,
+            "url_produto": origem,
+            "keyword": p.get("_kw"),
             "hashtags": "#achadinhos #casaecozinha #organizacao #shopee",
             "nicho": p.get("_nicho", "?"),
             "gancho_id": gancho_id,

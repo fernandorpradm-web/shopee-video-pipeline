@@ -40,6 +40,12 @@ def main():
             "texto_tela": p.get("texto_tela"),
             "roteiro": p.get("script"),
             "preco": p.get("preco"),
+            "desconto": p.get("desconto"),
+            "nota": p.get("nota"),
+            "keyword": p.get("keyword"),
+            "imagem": p.get("imagem"),
+            "link_video": p.get("link_video") or p.get("link"),
+            "link_pinterest": p.get("link_pinterest") or p.get("link"),
             "video_url": "https://github.com/%s/releases/download/%s/%s.mp4"
                          % (REPO, a.tag, pid),
         })
