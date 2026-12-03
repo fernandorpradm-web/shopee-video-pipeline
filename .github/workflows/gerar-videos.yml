@@ -81,6 +81,15 @@ jobs:
           SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
           SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
 
+      - name: 1b. Minerar Mercado Livre
+        if: ${{ inputs.testar != true && inputs.stats != true && inputs.seco != true }}
+        continue-on-error: true
+        run: python src/minerador_ml.py --qtd ${{ inputs.qtd || '3' }}
+        env:
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          ML_REFRESH_TOKEN: ${{ secrets.ML_REFRESH_TOKEN }}
+
       - name: 2. Gerar e enviar vídeos
         if: ${{ inputs.testar != true && inputs.stats != true && inputs.seco != true }}
         run: python src/main.py --limite ${{ inputs.qtd || '3' }}
@@ -88,12 +97,21 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
+      - name: 2b. Publicar ofertas no canal do Telegram
+        if: ${{ inputs.testar != true && inputs.stats != true && inputs.seco != true }}
+        continue-on-error: true
+        run: python src/canal.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CANAL_ID: ${{ secrets.TELEGRAM_CANAL_ID }}
+
       - name: 3. Commitar produtos e histórico
         if: ${{ success() && inputs.testar != true && inputs.stats != true && inputs.seco != true }}
         run: |
           git config user.name "Afiliado Bot"
           git config user.email "bot@users.noreply.github.com"
           git add produtos.json historico.json
+          git add produtos_ml.json historico_ml.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Sem alteracoes para commitar."
           else
