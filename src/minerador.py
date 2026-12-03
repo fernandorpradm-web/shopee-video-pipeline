@@ -89,7 +89,7 @@ MIN_RATING = 4.6
 MIN_TICKET = 15.0
 MAX_TICKET = 80.0
 
-PAGINAS_POR_KEYWORD = 3
+PAGINAS_POR_KEYWORD = 2
 LIMITE_POR_PAGINA = 50
 PAUSA_ENTRE_KEYWORDS = 0.4
 
@@ -308,17 +308,23 @@ def nome_curto(titulo, limite=42):
 # GANCHOS POR NICHO
 # ---------------------------------------------------------------------------
 GANCHOS_CASA = [
-    "Pia sempre bagunçada? Olha esse achadinho.",
-    "Achadinho de cozinha que custa menos que um lanche.",
-    "Pra quem vive sem espaço no armário.",
-    "Esse aqui some com aquela bagunça da cozinha.",
-    "Achadinho barato pra deixar a casa mais organizada.",
-    "Quem cozinha todo dia vai querer esse.",
-    "Presente útil e barato pra quem tem casa.",
-    "Coisa simples que facilita a rotina da casa.",
+    "Olha esse achadinho de casa e cozinha.",
+    "Achadinho bem avaliado pra sua cozinha.",
+    "Achadinho útil pra rotina da casa.",
     "Nota alta e muita gente comprando esse achadinho.",
-    "Achadinho bem avaliado pra organizar a cozinha.",
+    "Presente útil e barato pra quem tem casa.",
+    "Esse achadinho está entre os bem avaliados de casa.",
 ]
+
+# Usados so quando a keyword do produto e de organizacao/armazenamento.
+GANCHOS_ORGANIZACAO = [
+    "Pia sempre bagunçada? Olha esse achadinho.",
+    "Pra quem vive sem espaço no armário.",
+    "Esse aqui ajuda a organizar a cozinha.",
+    "Achadinho barato pra deixar a casa mais organizada.",
+]
+PALAVRAS_ORGANIZACAO = ("organizador", "porta", "prateleira", "cesto",
+                        "caixa", "gancho", "sapateira", "suporte", "potes")
 
 GANCHOS_BELEZA = [
     "Olha a textura. Não pesa e não deixa brilho.",
@@ -361,6 +367,9 @@ def roteiro(p, janela):
     """Gancho coerente com o nicho e rotacionado por data."""
     nicho = p.get("_nicho", "casa")
     ganchos = _ganchos(nicho)
+    kw = str(p.get("_kw") or "").lower()
+    if nicho == "casa" and any(w in kw for w in PALAVRAS_ORGANIZACAO):
+        ganchos = GANCHOS_ORGANIZACAO
     rotacao = date.today().toordinal() // max(janela, 1)
     base = int(p.get("itemId") or 0)
     key = base + rotacao * 7
@@ -687,6 +696,7 @@ def main():
                 break
             for n in ns:
                 n["_nicho"] = _nicho_de(k, a)
+                n.setdefault("_kw", k)
                 candidatos[str(n.get("itemId"))] = n
             if len(ns) < LIMITE_POR_PAGINA:
                 break
@@ -736,7 +746,15 @@ def main():
     livres = [p for p in elegiveis if str(p.get("itemId")) not in bloqueados]
 
     livres.sort(key=lambda x: x["_score"], reverse=True)
-    escolhidos = livres[:qtd]
+    # Variedade: no maximo 1 produto por keyword no mesmo dia.
+    escolhidos, kws_usadas = [], set()
+    for p in livres:
+        if p.get("_kw") in kws_usadas:
+            continue
+        escolhidos.append(p)
+        kws_usadas.add(p.get("_kw"))
+        if len(escolhidos) >= qtd:
+            break
 
     print("Filtro: %d candidatos | %s" % (len(candidatos), barrados))
     print("Historico: %d registros | janela: %d dias | bloqueados: %d"

@@ -131,5 +131,6 @@ jobs:
             echo "Sem alteracoes para commitar."
           else
             git commit -m "Minerados: $(date -u '+%d/%m/%Y %H:%M UTC')"
+            git pull --rebase origin main
             git push
           fi
