@@ -2,7 +2,9 @@ name: Pipeline Diário Afiliado
 
 on:
   schedule:
-    - cron: '0 10 * * *'
+    # O GitHub atrasa crons em horas. Dois horários; o 2º só roda se o 1º não rodou.
+    - cron: '7 8 * * *'
+    - cron: '37 11 * * *'
   workflow_dispatch:
     inputs:
       qtd:
@@ -30,7 +32,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checar:
+    runs-on: ubuntu-latest
+    outputs:
+      rodar: ${{ steps.c.outputs.rodar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - id: c
+        run: |
+          hoje=$(TZ=America/Sao_Paulo date '+%Y-%m-%d')
+          if [ "${{ github.event_name }}" = "schedule" ] && \
+             git log --since="$hoje 00:00 -0300" --format=%s | grep -q '^Minerados:'; then
+            echo "Já rodou hoje — pulando."; echo "rodar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          fi
+
   pipeline:
+    needs: checar
+    if: ${{ needs.checar.outputs.rodar == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
