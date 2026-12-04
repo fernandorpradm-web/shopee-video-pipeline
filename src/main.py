@@ -148,12 +148,23 @@ def processar(produtos, voz=VOZ_PADRAO, enviar=True, limite=0):
             imagem = resolver_imagem(produto)
 
             audio = os.path.join(PASTA_SAIDA, "%s.mp3" % nome)
-            asyncio.run(gerar_audio(roteiro, audio, voz))
+            palavras = asyncio.run(gerar_audio(roteiro, audio, voz))
 
             texto_tela = campo(produto, "texto_tela",
                                default=campo(produto, "titulo", "title"))
             video = os.path.join(PASTA_SAIDA, "%s.mp4" % nome)
-            montar_video(imagem, audio, texto_tela, video)
+            gancho = str(roteiro).split(".")[0].strip()
+            try:
+                desc = int(round(float(campo(produto, "desconto") or 0)))
+            except (TypeError, ValueError):
+                desc = 0
+            if desc >= 30:
+                gancho = "%d%% OFF nesse achadinho de casa" % desc
+            if len(gancho) > 60:
+                gancho = ""
+            montar_video(imagem, audio, texto_tela, video, palavras=palavras,
+                         gancho=gancho, preco=campo(produto, "preco", "price"),
+                         desconto=campo(produto, "desconto"), roteiro=roteiro)
 
             if enviar:
                 enviar_video(video, montar_legenda(produto))
