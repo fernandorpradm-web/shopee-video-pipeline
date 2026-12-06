@@ -83,12 +83,28 @@ def _palavras_estimadas(texto, dur):
     return out
 
 
-def _grupos(palavras, maximo=3):
+def _fins_de_frase(palavras, roteiro):
+    """O TTS devolve palavras sem pontuacao; recupera do roteiro onde ha ponto."""
+    tokens = str(roteiro or "").split()
+    fins, j = set(), 0
+    for i, (_, _, w) in enumerate(palavras):
+        alvo = w.strip(".,!?;:").lower()
+        for k in range(j, min(j + 4, len(tokens))):
+            if tokens[k].strip(".,!?;:").lower() == alvo:
+                if tokens[k].endswith((".", "!", "?", ",", ";", ":")):
+                    fins.add(i)
+                j = k + 1
+                break
+    return fins
+
+
+def _grupos(palavras, maximo=3, roteiro=""):
     """Agrupa 2-3 palavras por tela, quebrando em pontuacao."""
+    fins = _fins_de_frase(palavras, roteiro)
     grupos, atual = [], []
-    for p in palavras:
+    for idx, p in enumerate(palavras):
         atual.append(p)
-        fim_frase = p[2].rstrip().endswith((".", "!", "?", ","))
+        fim_frase = idx in fins or p[2].rstrip().endswith((".", "!", "?", ","))
         if len(atual) >= maximo or fim_frase:
             grupos.append(atual)
             atual = []
@@ -105,7 +121,7 @@ def _reais(v):
 
 
 def gerar_ass(caminho, dur, palavras, gancho="", nome="", preco=None,
-              desconto=None):
+              desconto=None, roteiro=""):
     cab = """[Script Info]
 ScriptType: v4.00+
 PlayResX: %d
@@ -146,7 +162,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                   % (_t(0.9), _t(dur), d))
 
     # legenda: grupo de palavras, a palavra falada em amarelo
-    for g in _grupos(palavras):
+    for g in _grupos(palavras, roteiro=roteiro):
         for i, (ini, fim, _) in enumerate(g):
             prox = g[i + 1][0] if i + 1 < len(g) else max(fim, ini + 0.25)
             partes = []
@@ -200,7 +216,7 @@ def montar_video(imagem, audio, texto, saida, palavras=None, gancho="",
     try:
         ass = os.path.join(tmp, "legenda.ass")
         gerar_ass(ass, dur, palavras, gancho=gancho, nome=texto,
-                  preco=preco, desconto=desconto)
+                  preco=preco, desconto=desconto, roteiro=roteiro or texto)
 
         partes = [
             "[0:v]split=2[pbg][pc]",
