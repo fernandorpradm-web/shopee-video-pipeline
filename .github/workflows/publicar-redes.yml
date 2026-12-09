@@ -1,0 +1,68 @@
+name: Publicar nas redes (sem Metricool)
+
+on:
+  schedule:
+    # ~09:40, 13:40 e 19:40 BRT (o GitHub pode atrasar). 1 vídeo por rede por execução.
+    - cron: '40 12 * * *'
+    - cron: '40 16 * * *'
+    - cron: '40 22 * * *'
+  workflow_dispatch:
+    inputs:
+      redes:
+        description: 'Redes (instagram,facebook,youtube)'
+        required: false
+        default: 'instagram,facebook,youtube'
+      seco:
+        description: 'Só mostrar o que publicaria'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-redes
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Publicar
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          args="--redes ${{ github.event.inputs.redes || 'instagram,facebook,youtube' }}"
+          if [ "${{ github.event.inputs.seco }}" = "true" ]; then args="$args --seco"; fi
+          set +e
+          python src/publicar.py $args 2>&1 | tee log.txt
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ] && [ -n "$TELEGRAM_TOKEN" ]; then
+            curl -s "https://api.telegram.org/bot$TELEGRAM_TOKEN/sendMessage" \
+              --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+              --data-urlencode "text=⚠️ Falha ao publicar nas redes:
+          $(tail -n 15 log.txt)" > /dev/null
+          fi
+          exit $rc
+      - name: Salvar controle
+        if: always()
+        run: |
+          [ -f publicados.json ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add publicados.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publicados nas redes"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
