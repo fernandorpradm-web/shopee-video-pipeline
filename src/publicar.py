@@ -135,9 +135,27 @@ class Meta:
         if paginas:  # token de usuário
             pag = next((p for p in paginas if p["id"] == page_id), paginas[0])
             self.page_id, self.page_token = pag["id"], pag["access_token"]
-        else:  # já é token de Página
-            me = _ok(requests.get(API + "/me", params={"access_token": token}, timeout=30))
-            self.page_id, self.page_token = page_id or me["id"], token
+        else:
+            me = _ok(requests.get(API + "/me", params={
+                "access_token": token, "fields": "id,name", "metadata": "1"}, timeout=30))
+            rp = requests.get(API + "/me/permissions", params={"access_token": token}, timeout=30)
+            perms = (rp.json().get("data") or []) if rp.ok else []
+            concedidas = [x["permission"] for x in perms if x.get("status") == "granted"]
+            if (me.get("metadata") or {}).get("type") != "page":  # é token de usuário, mas sem Páginas na lista
+                print("Meta: token de USUÁRIO de %s; permissões: %s" % (me.get("name"), ", ".join(concedidas)))
+                if not r.ok:
+                    print("Meta: /me/accounts respondeu %s" % r.text[:300])
+                if not page_id:
+                    raise RuntimeError(
+                        "o token não lista nenhuma Página. Gere de novo marcando a Página no login "
+                        "(e as permissões pages_show_list e business_management), ou salve o secret META_PAGE_ID")
+                pg = _ok(requests.get(API + "/" + page_id, params={
+                    "access_token": token, "fields": "id,name,access_token"}, timeout=30))
+                if not pg.get("access_token"):
+                    raise RuntimeError("sem acesso de administrador à Página %s com esse token" % page_id)
+                self.page_id, self.page_token = pg["id"], pg["access_token"]
+            else:  # já é token de Página
+                self.page_id, self.page_token = page_id or me["id"], token
         info = _ok(requests.get(API + "/" + self.page_id, params={
             "access_token": self.page_token,
             "fields": "name,instagram_business_account"}, timeout=30))
