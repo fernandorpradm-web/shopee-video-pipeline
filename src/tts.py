@@ -11,6 +11,14 @@ async def gerar_audio(texto: str, saida: str, voz: str = "pt-BR-FranciscaNeural"
     edge-tts não informar as palavras — o vídeo então distribui o texto
     pela duração do áudio.
     """
+    if os.environ.get("GEMINI_API_KEY"):
+        try:
+            from tts_gemini import gerar_audio_gemini
+            modelo = gerar_audio_gemini(texto, saida)
+            print("   voz: Gemini (%s)" % modelo)
+            return []  # sem tempos por palavra: o vídeo distribui a legenda
+        except Exception as e:
+            print("   Gemini TTS falhou, usando edge-tts: %s" % str(e)[:200])
     try:
         com = edge_tts.Communicate(texto, voz, rate=rate, pitch=pitch, boundary="WordBoundary")
     except TypeError:  # edge-tts antigo, sem o parametro boundary
