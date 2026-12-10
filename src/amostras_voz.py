@@ -14,11 +14,17 @@ TEXTO = ("Seu pão endurece rápido? Achei esse aqui: pote hermético porta pão
          "E tá com 31% de desconto! O link tá no canal de achadinhos.")
 
 
+# vozes femininas e masculinas do Gemini (nomes oficiais em inglês)
+VOZES_GEMINI = ["Kore", "Aoede", "Leda", "Puck"]
+
+
 async def main():
     vozes = [v["ShortName"] for v in await edge_tts.list_voices()
              if v["Locale"] == "pt-BR"]
     token, chat = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
     os.makedirs("saida", exist_ok=True)
+    if os.environ.get("SO_GEMINI"):
+        vozes = []
     for voz in vozes:
         for rate in ("+0%", "+12%"):
             arq = "saida/%s_%s.mp3" % (voz, rate.strip("+%"))
@@ -28,6 +34,26 @@ async def main():
                 print("%s: %s" % (voz, e))
                 continue
             nome = "%s (velocidade %s)" % (voz, rate)
+            with open(arq, "rb") as f:
+                requests.post("https://api.telegram.org/bot%s/sendAudio" % token,
+                              data={"chat_id": chat, "title": nome, "caption": nome},
+                              files={"audio": (os.path.basename(arq), f, "audio/mpeg")},
+                              timeout=60)
+            print("enviado:", nome)
+
+    if os.environ.get("GEMINI_API_KEY"):
+        import time
+        from tts_gemini import gerar_audio_gemini
+        for i, voz in enumerate(VOZES_GEMINI):
+            if i:
+                time.sleep(22)  # cota grátis: 3 pedidos por minuto
+            arq = "saida/gemini_%s.mp3" % voz
+            try:
+                modelo = gerar_audio_gemini(TEXTO, arq, voz=voz)
+            except Exception as e:
+                print("gemini %s: %s" % (voz, str(e)[:300]))
+                continue
+            nome = "Gemini %s (%s)" % (voz, modelo)
             with open(arq, "rb") as f:
                 requests.post("https://api.telegram.org/bot%s/sendAudio" % token,
                               data={"chat_id": chat, "title": nome, "caption": nome},
