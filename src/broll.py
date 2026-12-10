@@ -104,22 +104,59 @@ def grupo(keyword):
     return PADRAO
 
 
+_UNIDADES = {"l", "ml", "cm", "mm", "m", "kg", "g", "w", "v", "un", "uni", "unid",
+             "unidades", "pç", "pçs", "pcs", "peças", "peça", "x", "pol", "litro",
+             "litros", "metros", "ou", "e", "com", "de", "c/"}
+
+
+def nome_falado(nome, maximo=4):
+    """Nome pra narração: sem medidas e números ('1,5L 2,5L' vira nada).
+
+    Evita o TTS ler 'dois vírgula cinco éle'. A tela continua com o nome completo.
+    """
+    palavras = []
+    for w in str(nome or "").replace("/", " ").split():
+        limpo = w.strip(".,;:()[]-+").lower()
+        if not limpo or any(ch.isdigit() for ch in limpo):
+            continue
+        bruto = w.strip(".,;:()[]+")
+        if bruto.isupper() and len(bruto) <= 3 and bruto != "LED":  # COB, USB, TV...
+            continue
+        if limpo in _UNIDADES and not palavras:
+            continue
+        if limpo in _UNIDADES and limpo not in ("de", "com", "e"):
+            continue
+        palavras.append(w.strip(".,;:()[]+"))
+        if len(palavras) >= maximo:
+            break
+    while palavras and palavras[-1].lower() in ("de", "com", "e", "ou"):
+        palavras.pop()
+    return " ".join(palavras).lower() or "achadinho"
+
+
+ABERTURAS = ["Olha que achadinho:", "Achei esse aqui:", "Olha só esse:"]
+
+
 def roteiro_pov(produto, nome_curto, cta):
     """Roteiro curto (~12 s): dor -> produto -> prova -> CTA. Sem 'eu testei'."""
     g = grupo(produto.get("keyword"))
     prova = ""
     try:
         if float(produto.get("nota") or 0) >= 4.7:
-            prova = "Nota %s de quem comprou." % str(produto["nota"]).replace(".", ",")
+            prova = "Quem comprou deu nota %s." % str(produto["nota"]).replace(".", ",")
     except (TypeError, ValueError):
         pass
     try:
         d = int(round(float(produto.get("desconto") or 0)))
         if d >= 20:
-            prova = "Tá com %d%% de desconto agora." % d
+            prova = "E tá com %d%% de desconto!" % d
     except (TypeError, ValueError):
         pass
-    partes = [g["dor"], "Olha esse achadinho: %s." % nome_curto.strip().rstrip(".")]
+    try:
+        abre = ABERTURAS[int(str(produto.get("id") or 0)[-3:] or 0) % len(ABERTURAS)]
+    except ValueError:
+        abre = ABERTURAS[0]
+    partes = [g["dor"], "%s %s." % (abre, nome_falado(nome_curto))]
     if prova:
         partes.append(prova)
     partes.append(cta)

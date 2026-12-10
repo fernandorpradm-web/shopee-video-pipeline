@@ -16,7 +16,7 @@ from telegram import enviar_video
 
 PASTA_SAIDA = "saida"
 PASTA_IMAGENS = "imagens"
-VOZ_PADRAO = "pt-BR-FranciscaNeural"
+VOZ_PADRAO = os.environ.get("TTS_VOZ") or "pt-BR-FranciscaNeural"
 
 ARQ_PRODUTOS = "produtos.json"
 ARQ_PUBLICACOES = "publicacoes.json"
