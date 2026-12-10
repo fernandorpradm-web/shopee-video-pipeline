@@ -116,6 +116,7 @@ jobs:
         if: ${{ inputs.testar != true && inputs.stats != true && inputs.seco != true }}
         run: python src/main.py --limite ${{ inputs.qtd || '3' }}
         env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 

@@ -11,6 +11,7 @@ from datetime import datetime
 
 from tts import gerar_audio
 from video import montar_video
+from broll import buscar_broll, roteiro_pov
 from telegram import enviar_video
 
 PASTA_SAIDA = "saida"
@@ -147,11 +148,24 @@ def processar(produtos, voz=VOZ_PADRAO, enviar=True, limite=0):
 
             imagem = resolver_imagem(produto)
 
+            texto_tela = campo(produto, "texto_tela",
+                               default=campo(produto, "titulo", "title"))
+            # Formato POV: video real da "dor" + produto. Precisa de PEXELS_API_KEY.
+            broll, pov = None, ""
+            try:
+                broll = buscar_broll(produto)
+            except Exception as e:
+                print("   b-roll indisponivel: %s" % e)
+            if broll:
+                frases = [f.strip() for f in str(roteiro).split(".") if f.strip()]
+                cta = (frases[-1] + ".") if frases else "Comenta CASA que eu te mando o link."
+                roteiro, pov = roteiro_pov(produto, texto_tela, cta)
+                produto["script"] = roteiro  # legenda das redes usa o mesmo texto
+                produto["formato"] = "pov"
+
             audio = os.path.join(PASTA_SAIDA, "%s.mp3" % nome)
             palavras = asyncio.run(gerar_audio(roteiro, audio, voz))
 
-            texto_tela = campo(produto, "texto_tela",
-                               default=campo(produto, "titulo", "title"))
             video = os.path.join(PASTA_SAIDA, "%s.mp4" % nome)
             gancho = str(roteiro).split(".")[0].strip()
             try:
@@ -164,7 +178,8 @@ def processar(produtos, voz=VOZ_PADRAO, enviar=True, limite=0):
                 gancho = ""
             montar_video(imagem, audio, texto_tela, video, palavras=palavras,
                          gancho=gancho, preco=campo(produto, "preco", "price"),
-                         desconto=campo(produto, "desconto"), roteiro=roteiro)
+                         desconto=campo(produto, "desconto"), roteiro=roteiro,
+                         broll=broll, pov=pov)
 
             if enviar:
                 enviar_video(video, montar_legenda(produto))
@@ -175,6 +190,23 @@ def processar(produtos, voz=VOZ_PADRAO, enviar=True, limite=0):
         except Exception as erro:
             falhas += 1
             print("   FALHA: %s" % erro)
+
+    # grava o roteiro POV em produtos.json (manifesto e legendas leem dele)
+    if any(p.get("formato") == "pov" for p in produtos if isinstance(p, dict)):
+        try:
+            original = carregar_json(ARQ_PRODUTOS, [])
+            por_id = {str(campo(p, "id")): p for p in produtos if isinstance(p, dict)}
+            lista = original if isinstance(original, list) else []
+            for item in lista:
+                novo = por_id.get(str(item.get("id")))
+                if novo and novo.get("formato") == "pov":
+                    item["script"] = novo["script"]
+                    item["formato"] = "pov"
+            if lista:
+                with open(ARQ_PRODUTOS, "w", encoding="utf-8") as f:
+                    json.dump(lista, f, ensure_ascii=False, indent=2)
+        except (OSError, TypeError) as e:
+            print("Aviso: nao gravei o roteiro POV: %s" % e)
 
     print("Resumo: %d ok, %d pulados, %d falhas" % (ok, pulados, falhas))
     if falhas and ok == 0:
