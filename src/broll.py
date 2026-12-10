@@ -11,7 +11,9 @@ O video do Pexels mostra o PROBLEMA (pia bagunçada, faxina, etc.), nunca o
 produto — assim nao fingimos que alguem usou o item. Licenca Pexels: uso
 comercial gratuito, sem atribuicao obrigatoria.
 
-Sem PEXELS_API_KEY, buscar_broll() devolve None e o video sai no formato antigo.
+Fontes (gratis, uso comercial liberado): Pixabay (PIXABAY_API_KEY) e, se
+houver, Pexels (PEXELS_API_KEY). Sem nenhuma chave, buscar_broll() devolve
+None e o video sai no formato antigo.
 """
 
 import hashlib
@@ -135,16 +137,61 @@ def _escolher(videos, semente):
     return bons[semente % len(bons)]
 
 
+def _baixar(link, destino):
+    if not os.path.exists(destino):
+        with requests.get(link, stream=True, timeout=120) as d:
+            d.raise_for_status()
+            with open(destino, "wb") as f:
+                for bloco in d.iter_content(1 << 20):
+                    f.write(bloco)
+    return destino
+
+
+def _pixabay(q, chave, semente):
+    r = requests.get("https://pixabay.com/api/videos/", params={
+        "key": chave, "q": q, "video_type": "film", "safesearch": "true",
+        "per_page": 20}, timeout=30)
+    r.raise_for_status()
+    bons = []
+    for h in r.json().get("hits", []):
+        if (h.get("duration") or 0) < 4:
+            continue
+        vs = h.get("videos") or {}
+        # prefere arquivo com altura >= 1080 (o corte 9:16 precisa de resolucao)
+        for tam in ("large", "medium", "small"):
+            v = vs.get(tam) or {}
+            if v.get("url") and (v.get("height") or 0) >= 720:
+                bons.append((h["id"], v["url"]))
+                break
+    if not bons:
+        return None
+    return bons[semente % len(bons)]
+
+
 def buscar_broll(produto, chave=None):
-    """Baixa um video vertical do Pexels que mostra a dor. Devolve o caminho ou None."""
+    """Baixa um video que mostra a dor (Pixabay ou Pexels). Devolve o caminho ou None."""
+    chave_pixabay = os.environ.get("PIXABAY_API_KEY")
     chave = chave or os.environ.get("PEXELS_API_KEY")
-    if not chave:
+    if not chave and not chave_pixabay:
         return None
     g = grupo(produto.get("keyword"))
     semente = int(hashlib.md5(("%s-%s" % (produto.get("id"), date.today())).encode())
                   .hexdigest()[:8], 16)
     buscas = g["busca"][semente % len(g["busca"]):] + g["busca"][:semente % len(g["busca"])]
     os.makedirs(CACHE, exist_ok=True)
+    if chave_pixabay:
+        for q in buscas:
+            try:
+                esc = _pixabay(q, chave_pixabay, semente)
+            except (requests.RequestException, ValueError) as e:
+                print("   pixabay: %s" % str(e).replace(chave_pixabay, "***"))
+                continue
+            if esc:
+                vid, link = esc
+                print("   b-roll: pixabay %s (%s)" % (vid, q))
+                return _baixar(link, os.path.join(CACHE, "pixabay-%s.mp4" % vid))
+    if not chave:
+        return None
     for q in buscas:
         try:
             r = requests.get("https://api.pexels.com/videos/search",
@@ -159,15 +206,8 @@ def buscar_broll(produto, chave=None):
         if not esc:
             continue
         vid, link = esc
-        destino = os.path.join(CACHE, "%s.mp4" % vid)
-        if not os.path.exists(destino):
-            with requests.get(link, stream=True, timeout=120) as d:
-                d.raise_for_status()
-                with open(destino, "wb") as f:
-                    for bloco in d.iter_content(1 << 20):
-                        f.write(bloco)
         print("   b-roll: pexels %s (%s)" % (vid, q))
-        return destino
+        return _baixar(link, os.path.join(CACHE, "%s.mp4" % vid))
     return None
 
 
