@@ -1,7 +1,10 @@
+import os
 import edge_tts
 
 
-async def gerar_audio(texto: str, saida: str, voz: str = "pt-BR-FranciscaNeural"):
+async def gerar_audio(texto: str, saida: str, voz: str = "pt-BR-FranciscaNeural",
+                      rate: str = os.environ.get("TTS_RATE") or "+8%",
+                      pitch: str = os.environ.get("TTS_PITCH") or "+0Hz"):
     """Gera a narração em MP3 (edge-tts) e devolve o tempo de cada palavra.
 
     Retorna lista de (inicio_s, fim_s, palavra). Vazia se a versão do
@@ -9,9 +12,9 @@ async def gerar_audio(texto: str, saida: str, voz: str = "pt-BR-FranciscaNeural"
     pela duração do áudio.
     """
     try:
-        com = edge_tts.Communicate(texto, voz, rate="+8%", boundary="WordBoundary")
+        com = edge_tts.Communicate(texto, voz, rate=rate, pitch=pitch, boundary="WordBoundary")
     except TypeError:  # edge-tts antigo, sem o parametro boundary
-        com = edge_tts.Communicate(texto, voz, rate="+8%")
+        com = edge_tts.Communicate(texto, voz, rate=rate, pitch=pitch)
 
     palavras = []
     with open(saida, "wb") as f:
