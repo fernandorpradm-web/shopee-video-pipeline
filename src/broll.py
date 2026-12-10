@@ -31,7 +31,7 @@ GRUPOS = [
         "busca": ["messy kitchen sink", "washing dishes kitchen sink", "dirty dishes sink"],
     },
     {
-        "kws": ("geladeira", "potes", "marmita", "porta frios", "porta pão", "vedador"),
+        "kws": ("geladeira", "potes", "marmita", "porta frios", "vedador"),
         "pov": "POV: sua geladeira era um caos",
         "dor": "Geladeira sempre desorganizada?",
         "busca": ["opening refrigerator food", "refrigerator food containers", "leftover food container"],
@@ -48,6 +48,12 @@ GRUPOS = [
         "pov": "POV: picando tudo na mão de novo",
         "dor": "Cansado de picar tudo na mão?",
         "busca": ["chopping vegetables kitchen", "cutting vegetables cutting board", "cooking at home kitchen"],
+    },
+    {
+        "kws": ("porta pão", "pão"),
+        "pov": "POV: o pão ficou duro de novo",
+        "dor": "Seu pão endurece rápido?",
+        "busca": ["fresh bread kitchen", "slicing bread kitchen", "bread breakfast table"],
     },
     {
         "kws": ("air fryer",),
